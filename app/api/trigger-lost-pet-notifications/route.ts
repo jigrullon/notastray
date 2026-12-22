@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server'
 // (FIREBASE_PROJECT_ID/CLIENT_EMAIL/PRIVATE_KEY), making its behavior depend on
 // which env vars existed and which route initialized the app first.
 import { adminAuth, adminDb } from '@/lib/firebaseAdmin'
+import { sendEmail } from '@/lib/sendEmail'
 import { withObservability } from '@/lib/observability/withObservability'
 import { log } from '@/lib/observability/logger'
 
@@ -84,67 +85,34 @@ export const POST = withObservability('trigger-lost-pet-notifications', async (r
           : 'Unknown location'
         const lostDate = lostReport.lastSeenDate || new Date(lostAt).toLocaleDateString()
 
-        // Send email via SendGrid
-        const sendGridApiKey = process.env.SENDGRID_API_KEY
+        // Send email via AWS SES. sendEmail() silently skips when AWS credentials
+        // are absent, which would wrongly mark the pet as notified, so check first.
         const notificationEmail = process.env.LOST_PET_NOTIFICATION_EMAIL
 
-        if (!sendGridApiKey || !notificationEmail) {
-          throw new Error('SendGrid configuration missing')
+        if (!process.env.AWS_ACCESS_KEY_ID || !process.env.AWS_SECRET_ACCESS_KEY || !notificationEmail) {
+          throw new Error('SES configuration missing (AWS credentials or LOST_PET_NOTIFICATION_EMAIL)')
         }
 
-        const sendGridResponse = await fetch('https://api.sendgrid.com/v3/mail/send', {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${sendGridApiKey}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            personalizations: [
-              {
-                to: [{ email: notificationEmail }],
-                subject: `🚨 Missing Pet Alert: ${petName} (${species})`,
-              },
-            ],
-            from: { email: 'notifications@notastray.com', name: 'NotAStray' },
-            content: [
-              {
-                type: 'text/html',
-                value: buildLostPetEmailHtml({
-                  petName,
-                  species,
-                  breed,
-                  ownerName,
-                  ownerPhone,
-                  ownerEmail,
-                  lostLocation,
-                  lostDate,
-                  tagCode: doc.id,
-                  reportUrl: `https://notastray.com/report-lost/${doc.id}`,
-                }),
-              },
-              {
-                type: 'text/plain',
-                value: buildLostPetEmailText({
-                  petName,
-                  species,
-                  breed,
-                  ownerName,
-                  ownerPhone,
-                  ownerEmail,
-                  lostLocation,
-                  lostDate,
-                  tagCode: doc.id,
-                  reportUrl: `https://notastray.com/report-lost/${doc.id}`,
-                }),
-              },
-            ],
-          }),
+        const reportUrl = `https://notastray.com/report-lost/${doc.id}`
+        const emailData = {
+          petName,
+          species,
+          breed,
+          ownerName,
+          ownerPhone,
+          ownerEmail,
+          lostLocation,
+          lostDate,
+          tagCode: doc.id,
+          reportUrl,
+        }
+
+        await sendEmail({
+          to: notificationEmail,
+          subject: `🚨 Missing Pet Alert: ${petName} (${species})`,
+          html: buildLostPetEmailHtml(emailData),
+          text: buildLostPetEmailText(emailData),
         })
-
-        if (!sendGridResponse.ok) {
-          const errorData = await sendGridResponse.text()
-          throw new Error(`SendGrid API error: ${sendGridResponse.status} - ${errorData}`)
-        }
 
         // Mark as notification sent
         await db.collection('tags').doc(doc.id).update({
