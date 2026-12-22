@@ -14,7 +14,10 @@ export function generateId(color: string, size: string): string {
   return `${color}-${size}`
 }
 
-export function addItemToCart(items: CartItem[], item: Omit<CartItem, 'id'>): CartItem[] {
+/** Input for adding to the cart: `quantity` defaults to 1 when omitted. */
+export type CartItemInput = Omit<CartItem, 'id' | 'quantity'> & { quantity?: number }
+
+export function addItemToCart(items: CartItem[], item: CartItemInput): CartItem[] {
   const id = generateId(item.color, item.size)
   const existing = items.find((i) => i.id === id)
   if (existing) {
