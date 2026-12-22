@@ -20,8 +20,8 @@ export const POST = withObservability('test-send-email', async (request: Request
     }
 
     log.info('test_email_attempt', {
-      sendgridConfigured: !!process.env.SENDGRID_API_KEY,
-      fromEmail: process.env.FROM_EMAIL || 'noreply@notastray.com',
+      sesConfigured: !!(process.env.AWS_ACCESS_KEY_ID && process.env.AWS_SECRET_ACCESS_KEY),
+      fromEmail: process.env.AWS_SES_FROM_EMAIL || 'notifications@notastray.com',
     });
 
     await sendEmail({
@@ -48,7 +48,7 @@ export const POST = withObservability('test-send-email', async (request: Request
       {
         success: false,
         error: error instanceof Error ? error.message : 'Unknown error',
-        hint: 'Check console logs and verify SENDGRID_API_KEY is set in .dev.vars',
+        hint: 'Check console logs and verify AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY are set in .dev.vars',
       },
       { status: 500 }
     );

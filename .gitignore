@@ -40,6 +40,9 @@ observability/.env
 CLAUDE.md
 /specs
 
+# claude working memory (personal, local-only)
+/memory
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

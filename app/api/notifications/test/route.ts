@@ -1,17 +1,9 @@
 import { NextResponse } from 'next/server'
-import { SESClient, SendEmailCommand } from '@aws-sdk/client-ses'
 import { SNSClient, PublishCommand } from '@aws-sdk/client-sns'
 import { adminAuth } from '@/lib/firebaseAdmin'
+import { sendEmail } from '@/lib/sendEmail'
 import { withObservability } from '@/lib/observability/withObservability'
 import { log } from '@/lib/observability/logger'
-
-const sesClient = new SESClient({
-    region: process.env.AWS_REGION || 'us-east-1',
-    credentials: {
-        accessKeyId: process.env.AWS_ACCESS_KEY_ID || '',
-        secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || '',
-    }
-})
 
 const snsClient = new SNSClient({
     region: process.env.AWS_REGION || 'us-east-1',
@@ -51,38 +43,23 @@ export const POST = withObservability('notifications-test', async (request: Requ
         }
 
         if (type === 'email') {
-            const fromEmail = process.env.AWS_SES_FROM_EMAIL || 'notifications@notastray.com'
-
             if (!process.env.AWS_ACCESS_KEY_ID || !process.env.AWS_SECRET_ACCESS_KEY) {
                 throw new Error('AWS credentials missing')
             }
 
-            const command = new SendEmailCommand({
-                Source: fromEmail,
-                Destination: {
-                    ToAddresses: [to],
-                },
-                Message: {
-                    Subject: {
-                        Data: 'Test Notification from NotAStray',
-                    },
-                    Body: {
-                        Html: {
-                            Data: `
-                                <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
-                                    <h1 style="color: #4F46E5;">It works!</h1>
-                                    <p>This is a test notification from your NotAStray pet tag settings.</p>
-                                    <p>If you received this, your email notifications are correctly configured.</p>
-                                    <hr style="border: none; border-top: 1px solid #E5E7EB; margin: 20px 0;" />
-                                    <p style="color: #6B7280; font-size: 12px;">NotAStray Pet Safety System</p>
-                                </div>
-                            `,
-                        },
-                    },
-                },
+            await sendEmail({
+                to,
+                subject: 'Test Notification from NotAStray',
+                html: `
+                    <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
+                        <h1 style="color: #4F46E5;">It works!</h1>
+                        <p>This is a test notification from your NotAStray pet tag settings.</p>
+                        <p>If you received this, your email notifications are correctly configured.</p>
+                        <hr style="border: none; border-top: 1px solid #E5E7EB; margin: 20px 0;" />
+                        <p style="color: #6B7280; font-size: 12px;">NotAStray Pet Safety System</p>
+                    </div>
+                `,
             })
-
-            await sesClient.send(command)
             return NextResponse.json({ success: true, message: 'Email sent successfully' })
 
         } else if (type === 'sms') {
