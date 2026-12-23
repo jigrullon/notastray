@@ -1,17 +1,9 @@
 import { NextResponse } from 'next/server'
-import { SNSClient, PublishCommand } from '@aws-sdk/client-sns'
 import { adminAuth } from '@/lib/firebaseAdmin'
 import { sendEmail } from '@/lib/sendEmail'
+import { sendSMS } from '@/lib/sms'
 import { withObservability } from '@/lib/observability/withObservability'
 import { log } from '@/lib/observability/logger'
-
-const snsClient = new SNSClient({
-    region: process.env.AWS_REGION || 'us-east-1',
-    credentials: {
-        accessKeyId: process.env.AWS_ACCESS_KEY_ID || '',
-        secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || '',
-    }
-})
 
 export const POST = withObservability('notifications-test', async (request: Request) => {
     try {
@@ -71,14 +63,9 @@ export const POST = withObservability('notifications-test', async (request: Requ
             const digits = to.replace(/\D/g, '')
             const toE164 = digits.startsWith('1') ? `+${digits}` : `+1${digits}`
 
-            const command = new PublishCommand({
-                Message: 'NotAStray Test: This is a test notification. Your settings are working correctly!',
-                PhoneNumber: toE164,
-            })
-
             log.info('sms_test_send', {})
 
-            await snsClient.send(command)
+            await sendSMS(toE164, 'NotAStray Test: This is a test notification. Your settings are working correctly!')
             return NextResponse.json({ success: true, message: 'SMS sent successfully' })
         }
 

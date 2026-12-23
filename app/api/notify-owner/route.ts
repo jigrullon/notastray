@@ -3,7 +3,7 @@ import crypto from 'crypto';
 import type { QueryDocumentSnapshot } from 'firebase-admin/firestore';
 import { adminDb } from '@/lib/firebaseAdmin';
 import { sendEmail } from '@/lib/sendEmail';
-import { SNSClient, PublishCommand } from '@aws-sdk/client-sns';
+import { sendSMS as publishSms } from '@/lib/sms';
 import {
     SERVER_VISITOR_COOLDOWN_MS,
     SERVER_VISITOR_COOLDOWN_LOST_MS,
@@ -395,23 +395,10 @@ async function sendSMS(phoneNumber: string, message: string) {
             formattedNumber = '+' + formattedNumber
         }
 
-        const smsClient = new SNSClient({
-            region: process.env.AWS_REGION || 'us-east-1',
-            credentials: {
-                accessKeyId: process.env.AWS_ACCESS_KEY_ID || '',
-                secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || '',
-            },
-        })
+        const messageId = await publishSms(formattedNumber, message)
 
-        const response = await smsClient.send(
-            new PublishCommand({
-                Message: message,
-                PhoneNumber: formattedNumber,
-            })
-        )
-
-        log.info('sns_sms_sent', { messageId: response.MessageId })
-        return response.MessageId
+        log.info('sns_sms_sent', { messageId })
+        return messageId
     } catch (error) {
         log.error('sns_sms_failed', { error: error instanceof Error ? error.message : String(error) })
         throw error

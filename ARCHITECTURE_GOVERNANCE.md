@@ -16,7 +16,7 @@ is deployed. Baseline measured before any change:
 | Observability wrapping | `withObservability` | All 45 `app/api` routes use it. |
 | Stripe pricing | `lib/stripePricing.ts` | Single source. |
 | Transactional email | `lib/sendEmail.ts` (AWS SES) | Single path — all sends migrated in round 2. |
-| SMS | AWS SNS (`@aws-sdk/client-sns`) | Still constructed in 2 routes (`notify-owner`, `notifications/test`); candidate for a shared helper. |
+| SMS | `lib/sms.ts` (AWS SNS, one shared client) | Single transport — migrated in round 3. Phone normalization stays in each caller. |
 | Cart domain | `lib/cart-operations.ts` | Fixed type contract in round 1. |
 | Legacy edge functions | `functions/api/*` | **Mock/stale — see D2.** |
 
@@ -37,6 +37,11 @@ is deployed. Baseline measured before any change:
    - `app/api/test/send-email`: diagnostics and hint now refer to SES.
    - `CLAUDE.md`: stack, notification flow, and env var docs updated (SNS + SES).
    - Note: `NOTIFICATION_SYSTEM.md` still has old Twilio/SendGrid option sections.
+3. **Round 3 — SMS transport consolidated.** `lib/sms.ts` owns the single SNS
+   client and publish call (`lib/sms.test.ts` covers it). `notify-owner` and
+   `notifications/test` now use it. Each caller keeps its own E.164
+   normalization: the two normalizers differ for non-US numbers, so unifying
+   them would change live alert behavior and needs a product decision.
 
 ## Pending decisions (need a product/owner call; not changed)
 
