@@ -42,6 +42,11 @@ is deployed. Baseline measured before any change:
    `notifications/test` now use it. Each caller keeps its own E.164
    normalization: the two normalizers differ for non-US numbers, so unifying
    them would change live alert behavior and needs a product decision.
+4. **Round 4 — rate limiter consolidated.** `lib/rateLimit.ts` owns the single
+   Upstash Redis client and `createRateLimiter(limit, window)`. The three auth
+   routes (`verify-email`, `send-verification-email`, `change-password`) use it.
+   Limits, windows, and identifiers are unchanged. The Redis client is still
+   created at module load, so startup behavior is the same.
 
 ## Pending decisions (need a product/owner call; not changed)
 
@@ -55,8 +60,6 @@ is deployed. Baseline measured before any change:
 
 ## Not yet started (next rounds)
 
-- Rate limiting is applied only in 3 auth routes; decide whether it should be
-  a shared helper before adding more.
 - `lib/articles.ts` (1,493 lines) and `lib/articles-batch-b.ts` are content
   modules; check for overlap before any restructuring.
 - Enforce the decided rules mechanically (e.g. ESLint `no-restricted-imports`
