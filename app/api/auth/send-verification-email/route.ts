@@ -3,22 +3,12 @@ import { verifyBearerToken } from '@/lib/apiAuth';
 import { generateVerificationToken } from '@/lib/emailVerification';
 import { getEmailVerificationEmail } from '@/lib/emailTemplates';
 import { sendEmail } from '@/lib/sendEmail';
-import { Ratelimit } from '@upstash/ratelimit';
-import { Redis } from '@upstash/redis';
+import { createRateLimiter } from '@/lib/rateLimit';
 import { withObservability } from '@/lib/observability/withObservability';
 import { log, setRequestUser } from '@/lib/observability/logger';
 
-const redis = new Redis({
-  url: process.env.KV_REST_API_URL!,
-  token: process.env.KV_REST_API_TOKEN!,
-});
-
 // 3 sends per 15 minutes per uid (covers initial + resends from a single endpoint)
-const ratelimit = new Ratelimit({
-  redis,
-  limiter: Ratelimit.slidingWindow(3, '15 m'),
-  analytics: false,
-});
+const ratelimit = createRateLimiter(3, '15 m');
 
 export const POST = withObservability('auth-send-verification-email', async (request: NextRequest) => {
   // ── 1. Authenticate: require Bearer token ──────────────────────────────

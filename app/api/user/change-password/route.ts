@@ -3,8 +3,7 @@ import { verifyBearerToken } from '@/lib/apiAuth';
 import { adminAuth } from '@/lib/firebaseAdmin';
 import { getPasswordChangedEmail } from '@/lib/emailTemplates';
 import { sendEmail } from '@/lib/sendEmail';
-import { Ratelimit } from '@upstash/ratelimit';
-import { Redis } from '@upstash/redis';
+import { createRateLimiter } from '@/lib/rateLimit';
 import { withObservability } from '@/lib/observability/withObservability';
 import { log, setRequestUser } from '@/lib/observability/logger';
 
@@ -13,18 +12,9 @@ import { log, setRequestUser } from '@/lib/observability/logger';
 // between the client's updatePassword() call and this request.
 const RECENT_CHANGE_WINDOW_MS = 5 * 60 * 1000;
 
-const redis = new Redis({
-  url: process.env.KV_REST_API_URL!,
-  token: process.env.KV_REST_API_TOKEN!,
-});
-
 // 5 notifications per hour per uid — the password itself is already changed
 // client-side by the time this runs; this just guards the notification email.
-const ratelimit = new Ratelimit({
-  redis,
-  limiter: Ratelimit.slidingWindow(5, '1 h'),
-  analytics: false,
-});
+const ratelimit = createRateLimiter(5, '1 h');
 
 // Called after the client has already changed the password via the Firebase
 // client SDK (which requires reauthentication). This endpoint only sends the

@@ -1,22 +1,12 @@
 import { NextResponse, NextRequest } from 'next/server';
 import { adminAuth, adminDb } from '@/lib/firebaseAdmin';
 import { validateVerificationToken } from '@/lib/emailVerification';
-import { Ratelimit } from '@upstash/ratelimit';
-import { Redis } from '@upstash/redis';
+import { createRateLimiter } from '@/lib/rateLimit';
 import { withObservability } from '@/lib/observability/withObservability';
 import { log, setRequestUser } from '@/lib/observability/logger';
 
-const redis = new Redis({
-  url: process.env.KV_REST_API_URL!,
-  token: process.env.KV_REST_API_TOKEN!,
-});
-
 // Light IP-based rate limit to slow automated scanning
-const ratelimit = new Ratelimit({
-  redis,
-  limiter: Ratelimit.slidingWindow(10, '15 m'),
-  analytics: false,
-});
+const ratelimit = createRateLimiter(10, '15 m');
 
 export const POST = withObservability('auth-verify-email', async (request: NextRequest) => {
   // ── 1. Rate limit by IP ────────────────────────────────────────────────
